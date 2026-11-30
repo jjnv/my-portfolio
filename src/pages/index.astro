@@ -8,6 +8,8 @@ import { education, experience, profile, projects, skillGroups } from '../data/p
 const description =
   'Explore the Linux-inspired portfolio of Juanjo Navarro, a Barcelona-based Data Engineer building reliable data platforms, observability systems and practical AI tools.';
 
+const buildStamp = new Date().toISOString().slice(0, 7).replace('-', '.');
+
 const projectPaths = {
   'airflow-observer': '~/projects/airflow-observer/README.md',
   'llm-eval-lab': '~/projects/llm-eval-lab/README.md',
@@ -81,7 +83,7 @@ const projectPaths = {
               <div>
                 <strong>Juanjo Navarro / Data Engineer</strong>
                 <span>Reliable data. Useful systems.</span>
-                <span class="terminal__muted">Barcelona, Spain · portfolio build 2026.07</span>
+                <span class="terminal__muted">Barcelona, Spain · portfolio build {buildStamp}</span>
               </div>
             </div>
             <p class="terminal__line">
@@ -105,7 +107,7 @@ const projectPaths = {
             <span class="terminal__cursor" aria-hidden="true"></span>
           </form>
           <p class="sr-only" id="terminal-hint">
-            Available commands include help, whoami, neofetch, ls, cd, cat, open, history and clear.
+            Available commands include help, whoami, neofetch, pwd, ls, cd, cat, open, history and clear.
           </p>
         </div>
 
@@ -421,7 +423,7 @@ const projectPaths = {
                     <a class="repository-link" href={project.href} target="_blank" rel="noreferrer">
                       <span>
                         <small>VIEW SOURCE</small>
-                        github.com/jjnv/{project.title.replaceAll(' ', '-')}
+                        {project.href.replace(/^https?:\/\//, '')}
                       </span>
                       <ArrowIcon />
                       <span class="sr-only"> for {project.title} (opens in a new tab)</span>
@@ -580,8 +582,8 @@ const projectPaths = {
 
     <footer class="system-footer">
       <div class="system-footer__desktop">
-        <span><i></i> main*</span>
-        <span>Astro 7.1.1</span>
+        <span><i></i> master*</span>
+        <span>{Astro.generator.replace(' v', ' ')}</span>
         <span>UTF-8</span>
         <span class="system-footer__path" data-footer-path>~/README.md</span>
         <span>Ln 1, Col 1</span>
@@ -772,24 +774,48 @@ const projectPaths = {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let cwd = '~';
+    let previousCwd = '~';
     let commandHistory: string[] = [];
     let historyIndex = 0;
 
+    const knownPaths = Object.keys(pathToView);
+
     const normalizePath = (rawPath: string): string => {
-      const value = rawPath.trim().replace(/\/+$/, '');
+      let value = rawPath.trim().replace(/\/+$/, '');
       if (!value || value === '.') return cwd;
-      if (value === '~' || value.startsWith('~/')) return value;
-      if (value === '..') {
-        if (cwd === '~') return '~';
-        const parts = cwd.replace('~/', '').split('/');
-        parts.pop();
-        return parts.length ? `~/${parts.join('/')}` : '~';
+      if (value === '/home/juanjo' || value === '/home') return '~';
+      if (value.startsWith('/home/juanjo/')) {
+        value = `~/${value.slice('/home/juanjo/'.length)}`;
       }
-      if (value.startsWith('../')) {
-        const parent: string = normalizePath('..');
-        return `${parent}/${value.slice(3)}`.replace('~//', '~/');
+
+      const startFromHome = value === '~' || value.startsWith('~/') || value.startsWith('/');
+      const baseSegments = startFromHome
+        ? []
+        : cwd === '~'
+          ? []
+          : cwd.slice(2).split('/').filter(Boolean);
+      const relativeSource =
+        value === '~'
+          ? ''
+          : value.startsWith('~/')
+            ? value.slice(2)
+            : value.replace(/^\/+/, '');
+
+      for (const segment of relativeSource.split('/')) {
+        if (!segment || segment === '.') continue;
+        if (segment === '..') {
+          baseSegments.pop();
+        } else {
+          baseSegments.push(segment);
+        }
       }
-      return cwd === '~' ? `~/${value}` : `${cwd}/${value}`;
+
+      const resolved = baseSegments.length ? `~/${baseSegments.join('/')}` : '~';
+      if (pathToView[resolved]) return resolved;
+      const insensitiveMatch = knownPaths.find(
+        (candidate) => candidate.toLowerCase() === resolved.toLowerCase()
+      );
+      return insensitiveMatch ?? resolved;
     };
 
     const setPrompt = () => {
@@ -867,7 +893,12 @@ const projectPaths = {
       const index = activeView.dataset.index ?? '';
       const path = viewToPath[view];
       if (windowTitle) windowTitle.textContent = title;
-      if (documentTab) documentTab.innerHTML = `${title.split(' — ')[0]} <i>×</i>`;
+      if (documentTab) {
+        documentTab.textContent = `${title.split(' — ')[0] ?? 'portfolio'} `;
+        const closeGlyph = document.createElement('i');
+        closeGlyph.textContent = '×';
+        documentTab.append(closeGlyph);
+      }
       if (workspaceIndex) workspaceIndex.textContent = index;
       if (footerPath) footerPath.textContent = path;
       document.querySelectorAll<HTMLElement>('[data-path]').forEach((item) => {
@@ -893,11 +924,19 @@ const projectPaths = {
       return true;
     };
 
-    const printDirectory = (path: string) => {
+    const printDirectory = (path: string): boolean => {
       const entries = files[path];
       if (!entries) {
+        if (pathToView[path]) {
+          const label = path.split('/').pop() ?? path;
+          appendLine('', 'terminal__line terminal__entry terminal__entry--file', {
+            label,
+            value: `cat ${path}`
+          });
+          return true;
+        }
         appendLine(`ls: cannot access '${path}': No such directory`, 'terminal__line terminal__error');
-        return;
+        return false;
       }
       entries.forEach((entry) => {
         appendLine('', `terminal__line terminal__entry terminal__entry--${entry.kind}`, {
@@ -905,6 +944,7 @@ const projectPaths = {
           value: entry.kind === 'directory' ? `cd ${entry.path}` : `cat ${entry.path}`
         });
       });
+      return true;
     };
 
     const printHelp = () => {
@@ -912,6 +952,7 @@ const projectPaths = {
       const helpEntries: Array<[string, string]> = [
         ['whoami', 'Open the user profile'],
         ['neofetch', 'Show system and stack summary'],
+        ['pwd', 'Print working directory'],
         ['ls [path]', 'List portfolio files'],
         ['cd <path>', 'Change directory'],
         ['cat <file>', 'Read a portfolio document'],
@@ -956,14 +997,21 @@ const projectPaths = {
       } else if (name === 'pwd') {
         appendLine(cwd);
       } else if (name === 'ls') {
-        const target = normalizePath(argument || '.');
-        printDirectory(target);
-        if (pathToView[target]) openView(pathToView[target]);
+        const pathArgs = args.filter((token) => !token.startsWith('-') || token === '-');
+        const target = normalizePath(pathArgs.join(' ') || '.');
+        if (printDirectory(target)) {
+          const targetView = pathToView[target];
+          if (targetView && files[target]) openView(targetView);
+        } else {
+          outcome = 'error';
+        }
       } else if (name === 'cd') {
-        const target = normalizePath(argument || '~');
+        const target = argument === '-' ? previousCwd : normalizePath(argument || '~');
         if (files[target]) {
+          previousCwd = cwd;
           cwd = target;
           setPrompt();
+          if (argument === '-') appendLine(cwd);
           const view = pathToView[target];
           if (view) openView(view);
           printDirectory(target);
@@ -972,12 +1020,17 @@ const projectPaths = {
           appendLine(`cd: ${argument}: No such directory`, 'terminal__line terminal__error');
         }
       } else if (name === 'cat') {
-        const target = normalizePath(argument);
-        if (openPath(target)) {
-          appendLine(`Opened ${target}`, 'terminal__line terminal__success');
-        } else {
+        if (!argument.trim()) {
           outcome = 'error';
-          appendLine(`cat: ${argument}: No such file`, 'terminal__line terminal__error');
+          appendLine('cat: missing file operand. Try: cat README.md', 'terminal__line terminal__error');
+        } else {
+          const target = normalizePath(argument);
+          if (openPath(target)) {
+            appendLine(`Opened ${target}`, 'terminal__line terminal__success');
+          } else {
+            outcome = 'error';
+            appendLine(`cat: ${argument}: No such file`, 'terminal__line terminal__error');
+          }
         }
       } else if (name === 'open') {
         const target = argument.toLowerCase().replace(/\s+/g, '-');
@@ -1019,6 +1072,11 @@ const projectPaths = {
     });
 
     terminalInput?.addEventListener('keydown', (event) => {
+      if (event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'l') {
+        event.preventDefault();
+        if (terminalOutput) terminalOutput.innerHTML = '';
+        return;
+      }
       if (event.key === 'ArrowUp') {
         event.preventDefault();
         historyIndex = Math.max(0, historyIndex - 1);
@@ -1031,21 +1089,50 @@ const projectPaths = {
         event.preventDefault();
         const value = terminalInput.value;
         const parts = value.split(/\s+/);
-        const commands = ['help', 'whoami', 'neofetch', 'ls', 'cd', 'cat', 'open', 'history', 'clear'];
+        const commands = [
+          'help',
+          'whoami',
+          'neofetch',
+          'pwd',
+          'ls',
+          'cd',
+          'cat',
+          'open',
+          'history',
+          'clear'
+        ];
         if (parts.length === 1) {
-          const partialCommand = parts[0] ?? '';
+          const partialCommand = (parts[0] ?? '').toLowerCase();
           const match = commands.find((command) => command.startsWith(partialCommand));
           if (match) terminalInput.value = match;
         } else {
           const partial = parts.at(-1) ?? '';
-          const candidates = [
-            ...Object.keys(aliases),
-            ...(files[cwd] ?? []).map((entry) => entry.name.replace(/\/$/, ''))
-          ];
-          const match = candidates.find((candidate) => candidate.startsWith(partial));
-          if (match) {
-            parts[parts.length - 1] = match;
-            terminalInput.value = parts.join(' ');
+          if (partial.includes('/')) {
+            const slashIndex = partial.lastIndexOf('/');
+            const dirPrefix = partial.slice(0, slashIndex) || '~';
+            const leafPrefix = partial.slice(slashIndex + 1).toLowerCase();
+            const resolvedDir = normalizePath(dirPrefix);
+            const entryMatch = (files[resolvedDir] ?? []).find((entry) =>
+              entry.name.replace(/\/$/, '').toLowerCase().startsWith(leafPrefix)
+            );
+            if (entryMatch) {
+              const completedLeaf = entryMatch.name.replace(/\/$/, '');
+              parts[parts.length - 1] = `${partial.slice(0, slashIndex + 1)}${completedLeaf}`;
+              terminalInput.value = parts.join(' ');
+            }
+          } else {
+            const lowerPartial = partial.toLowerCase();
+            const candidates = [
+              ...Object.keys(aliases),
+              ...(files[cwd] ?? []).map((entry) => entry.name.replace(/\/$/, ''))
+            ];
+            const match = candidates.find((candidate) =>
+              candidate.toLowerCase().startsWith(lowerPartial)
+            );
+            if (match) {
+              parts[parts.length - 1] = match;
+              terminalInput.value = parts.join(' ');
+            }
           }
         }
       }
@@ -1092,6 +1179,16 @@ const projectPaths = {
         mobilePanel?.dataset.mobileShow === 'document'
       ) {
         showMobilePanel(mobilePanel.dataset.mobileShow);
+        return;
+      }
+
+      if (
+        !mobileViewport.matches &&
+        target.closest('[data-terminal]') &&
+        !target.closest('button, a, input') &&
+        !window.getSelection()?.toString()
+      ) {
+        terminalInput?.focus();
       }
     });
 
@@ -1122,11 +1219,13 @@ const projectPaths = {
     const clock = document.querySelector<HTMLTimeElement>('[data-clock]');
     const updateClock = () => {
       if (!clock) return;
+      const now = new Date();
+      clock.dateTime = now.toISOString();
       clock.textContent = new Intl.DateTimeFormat('en-GB', {
         hour: '2-digit',
         minute: '2-digit',
         hour12: false
-      }).format(new Date());
+      }).format(now);
     };
     updateClock();
     window.setInterval(updateClock, 30000);

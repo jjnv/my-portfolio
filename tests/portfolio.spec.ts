@@ -303,3 +303,81 @@ test('Webster keeps the latest hint during fast navigation and revisits sections
     'This is the human behind the system: role, focus and operating principles.'
   );
 });
+
+test('supports POSIX path navigation, ls flags, path tab completion and Ctrl+L', async ({
+  page
+}) => {
+  await page.goto('/');
+  await openTerminalOnMobile(page);
+  const input = page.getByLabel('Portfolio terminal command');
+  const output = page.locator('[data-terminal-output]');
+
+  await input.fill('cd projects/air');
+  await input.press('Tab');
+  await expect(input).toHaveValue('cd projects/airflow-observer');
+  await input.press('Enter');
+  await expect(page.locator('[data-prompt]')).toHaveText(
+    'juanjo@portfolio:~/projects/airflow-observer$'
+  );
+  await expect(page.locator('[data-view="project-airflow-observer"] .repository-link')).toContainText(
+    'github.com/jjnv/airflow-observer'
+  );
+
+  await openTerminalOnMobile(page);
+  await input.fill('cd ../..');
+  await input.press('Enter');
+  await expect(page.locator('[data-prompt]')).toHaveText('juanjo@portfolio:~$');
+
+  await openTerminalOnMobile(page);
+  await input.fill('cd -');
+  await input.press('Enter');
+  await expect(page.locator('[data-prompt]')).toHaveText(
+    'juanjo@portfolio:~/projects/airflow-observer$'
+  );
+
+  await openTerminalOnMobile(page);
+  await input.fill('ls -la ~');
+  await input.press('Enter');
+  await expect(output).toContainText('contact.txt');
+
+  await openTerminalOnMobile(page);
+  await input.fill('cat');
+  await input.press('Enter');
+  await expect(output).toContainText('cat: missing file operand');
+
+  await input.press('Control+l');
+  await expect(output).toBeEmpty();
+});
+
+test('serves PNG social metadata, structured data, robots, sitemap and custom 404', async ({
+  page,
+  request
+}) => {
+  await page.goto('/');
+
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/og-card\.png$/);
+  await expect(page.locator('meta[property="og:image:type"]')).toHaveAttribute(
+    'content',
+    'image/png'
+  );
+  const jsonLdRaw = await page.locator('script[type="application/ld+json"]').textContent();
+  expect(jsonLdRaw).toBeTruthy();
+  const jsonLd = JSON.parse(jsonLdRaw ?? '{}');
+  expect(jsonLd['@graph']?.[0]?.name).toBe('Juan José Navarro Villegas');
+
+  const ogImageRes = await request.get('/og-card.png');
+  expect(ogImageRes.ok()).toBe(true);
+
+  const robotsRes = await request.get('/robots.txt');
+  expect(robotsRes.ok()).toBe(true);
+  expect(await robotsRes.text()).toContain('Allow: /');
+
+  const sitemapRes = await request.get('/sitemap.xml');
+  expect(sitemapRes.ok()).toBe(true);
+  expect(await sitemapRes.text()).toContain('<urlset');
+
+  const notFoundRes = await page.goto('/missing-route');
+  expect(notFoundRes?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1, name: /Path not\s*mounted\./i })).toBeVisible();
+});
+
