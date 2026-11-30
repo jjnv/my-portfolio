@@ -10,12 +10,6 @@ const { type } = Astro.props;
   {
     type === 'airflow-observer' && (
       <svg viewBox="0 0 620 280" role="presentation">
-        <defs>
-          <linearGradient id="flowGradient" x1="0" x2="1">
-            <stop offset="0" stop-color="var(--accent)" />
-            <stop offset="1" stop-color="var(--warm)" />
-          </linearGradient>
-        </defs>
         <path class="diagram__grid" d="M0 70H620M0 140H620M0 210H620M155 0V280M310 0V280M465 0V280" />
         <path class="diagram__flow" d="M78 140H542" />
         <circle class="diagram__pulse" cx="310" cy="140" r="7" />

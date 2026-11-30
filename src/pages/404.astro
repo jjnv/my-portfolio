@@ -1,0 +1,113 @@
+---
+import ArrowIcon from '../components/ArrowIcon.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="404 — File Not Found | Juanjo Navarro"
+  description="The requested path could not be resolved on Juanjo Navarro's portfolio workstation."
+  noindex={true}
+>
+  <div class="os-shell error-shell">
+    <header class="system-bar">
+      <a class="system-bar__identity" href="/" aria-label="Return to home workstation">
+        <span class="system-bar__logo">JN</span>
+        <span>juanjo@portfolio</span>
+      </a>
+      <div class="system-bar__workspace" aria-hidden="true">
+        <span>!</span>
+        <i></i>
+        <span>ENOENT</span>
+      </div>
+      <div class="system-bar__status">
+        <span class="availability"><i></i> ONLINE</span>
+      </div>
+    </header>
+
+    <main class="error-main" id="main-content">
+      <section class="window error-window" aria-labelledby="error-heading">
+        <div class="window__bar">
+          <div class="window__controls" aria-hidden="true">
+            <i></i><i></i><i></i>
+          </div>
+          <span>bash — exit code 404</span>
+          <span class="window__meta">ERR</span>
+        </div>
+
+        <div class="error-window__body">
+          <p class="code-comment"># ENOENT · NO SUCH FILE OR DIRECTORY</p>
+          <h1 id="error-heading">Path not<br /><em>mounted.</em></h1>
+          <p class="error-window__copy">
+            The route you requested doesn’t exist in <code>/home/juanjo</code>. Return to the main
+            workstation to inspect projects, production experience or contact details.
+          </p>
+          <div class="document-actions">
+            <a class="action-button" href="/">
+              Open ~/README.md <ArrowIcon />
+            </a>
+            <a class="text-action" href="/#projects">
+              Browse ~/projects <ArrowIcon />
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</BaseLayout>
+
+<style>
+  :global(html.js body:has(.error-shell)) {
+    overflow: auto;
+  }
+
+  .error-shell {
+    display: grid;
+    min-height: 100svh;
+    grid-template-rows: var(--system-bar) 1fr;
+  }
+
+  .error-main {
+    display: grid;
+    padding: clamp(1rem, 4vw, 3rem);
+    place-items: center;
+  }
+
+  .error-window {
+    width: min(100%, 46rem);
+  }
+
+  .error-window__body {
+    padding: clamp(1.5rem, 4vw, 3.25rem);
+  }
+
+  .error-window__body h1 {
+    margin: 0;
+    color: var(--ink);
+    font-size: clamp(2.8rem, 6vw, 5.2rem);
+    font-weight: 480;
+    letter-spacing: -0.07em;
+    line-height: 0.9;
+  }
+
+  .error-window__body h1 em {
+    color: var(--accent);
+    font-style: normal;
+  }
+
+  .error-window__copy {
+    max-width: 38rem;
+    margin: 1.5rem 0 0;
+    color: var(--ink-dim);
+    font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+    line-height: 1.65;
+  }
+
+  .error-window__copy code {
+    padding: 0.12rem 0.38rem;
+    color: var(--accent-strong);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+  }
+</style>

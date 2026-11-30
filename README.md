@@ -50,8 +50,12 @@ PUBLIC_SITE_URL=https://your-domain.example pnpm build
 ```
 
 Upload the generated `dist/` directory to any static host such as GitHub Pages, Cloudflare Pages,
-Netlify or Vercel. Set `PUBLIC_SITE_URL` to the final public origin so canonical and social metadata
-use the correct URL.
+Netlify or Vercel. `astro.config.mjs` automatically resolves the canonical origin from
+`PUBLIC_SITE_URL`, or falls back to standard Vercel (`VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL`),
+Cloudflare Pages (`CF_PAGES_URL`) and Netlify (`URL`) environment variables.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs `astro check`, the static build and the Playwright
+suite on every push and pull request.
 
 For a project deployed below a subpath on GitHub Pages, add the matching Astro `base` option in
 `astro.config.mjs` before building. A root user site (`username.github.io`) does not need it.

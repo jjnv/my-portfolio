@@ -1,17 +1,46 @@
 ---
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/jetbrains-mono';
+import manropeLatinWoff2 from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
+import jetbrainsMonoLatinWoff2 from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
+import { profile } from '../data/portfolio';
 import '../styles/global.css';
 
 interface Props {
   title: string;
   description: string;
+  noindex?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, noindex = false } = Astro.props;
 const siteUrl = Astro.site ?? new URL('http://localhost:4321');
 const canonicalUrl = new URL(Astro.url.pathname, siteUrl);
-const socialImage = new URL('/og-card.svg', siteUrl);
+const socialImage = new URL('/og-card.png', siteUrl);
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      name: profile.name,
+      alternateName: profile.shortName,
+      jobTitle: profile.role,
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Barcelona',
+        addressCountry: 'ES'
+      },
+      url: new URL('/', siteUrl).toString(),
+      sameAs: [profile.github, profile.linkedin]
+    },
+    {
+      '@type': 'WebSite',
+      name: `${profile.shortName} — ${profile.role}`,
+      url: new URL('/', siteUrl).toString(),
+      description
+    }
+  ]
+};
 ---
 
 <!doctype html>
@@ -21,20 +50,38 @@ const socialImage = new URL('/og-card.svg', siteUrl);
     <meta name="viewport" content="width=device-width" />
     <meta name="theme-color" content="#080808" />
     <meta name="description" content={description} />
-    <meta name="author" content="Juan José Navarro Villegas" />
+    <meta name="author" content={profile.name} />
     <meta name="generator" content={Astro.generator} />
-    <link rel="canonical" href={canonicalUrl} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    <link rel="preload" href={manropeLatinWoff2} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={jetbrainsMonoLatinWoff2} as="font" type="font/woff2" crossorigin />
+    {!noindex && <link rel="canonical" href={canonicalUrl} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Juanjo Navarro — Portfolio" />
+    <meta property="og:locale" content="en_GB" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={socialImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Juanjo Navarro — Data Engineer" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={socialImage} />
+    <meta name="twitter:image:alt" content="Juanjo Navarro — Data Engineer" />
+    {
+      !noindex && (
+        <script
+          is:inline
+          type="application/ld+json"
+          set:html={JSON.stringify(structuredData)}
+        />
+      )
+    }
     <script is:inline>document.documentElement.classList.add('js');</script>
     <title>{title}</title>
   </head>
